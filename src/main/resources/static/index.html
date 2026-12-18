@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure Context · Business chat</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#075b50"/>
+        <path d="M8 9h16v12H14l-5 4V9M13 14h7M13 17h4" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      Secure Context
+    </div>
+    <button id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <section id="signin">
+      <p class="label">Business chat</p>
+      <h1>Sign in</h1>
+      <p>Ask questions about the business records you have access to.</p>
+      <form id="login" method="post">
+        <label for="username">Username</label>
+        <input id="username" autocomplete="username" required maxlength="32" placeholder="sales, support or admin" autocapitalize="none" spellcheck="false">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required maxlength="72" placeholder="Enter your password">
+        <button class="primary" id="submit">Sign in <span aria-hidden="true">→</span></button>
+      </form>
+      <p id="loginError" role="alert"></p>
+      <noscript>Enable JavaScript to use chat.</noscript>
+    </section>
+    <section id="chat" hidden>
+      <p class="label" id="account"></p>
+      <h1>Business chat</h1>
+      <p>History expires after 24 hours. Sign out before switching users.</p>
+      <div id="messages" role="log" aria-label="Conversation"></div>
+      <p role="status" id="status"></p>
+      <form id="composer" method="post">
+        <input id="question" aria-label="Question" placeholder="Ask a question…" maxlength="500" required autocomplete="off" spellcheck="false">
+        <button id="send" class="primary">Send</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

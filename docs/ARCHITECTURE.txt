@@ -1,0 +1,91 @@
+Secure context layer | Design and decisions
+Scope: three demo users, one database login per subject, five departments.
+Region assumption: one workstation physically in India, loopback only. Operator
+must confirm physical location. No remote inference, telemetry or source replica.
+The application process, OS and database owner are trusted. Client inputs and
+business text are untrusted. A compromised process can access all three pools.
+
+Authentication | POST /api/auth/login checks seeded BCrypt credentials, then
+issues an HS256 bearer token for chat-api. A resource server verifies every request
+independently. Ten-minute tokens have no immediate revocation. Use managed OIDC,
+asymmetric verification and short-lived credentials in production.
+
+Data boundary | Verified subject maps by exact enum to a dedicated Hikari pool.
+Each connection authenticates directly. No SET ROLE in the request path. Schema
+USAGE, SELECT and forced RLS enforce isolation even if retrieval misses a filter.
+Admin reads business rows across departments. It has no business write grant.
+
+Retrieval | A single parameterized query ranks allowed titles and returns at most
+three excerpts. No extra index or copy. Appropriate for 20 rows. At scale consider
+a source-owned PostgreSQL search index under RLS and measure recall and query costs.
+Title matching misses synonyms and can overmatch common stems.
+
+Safety | Normalize and mask question before retrieval. Treat titles and excerpts
+as untrusted. Drop recognizable instruction patterns and mask the final answer.
+Heuristics miss some languages, obfuscations and PII types. A model cannot change
+authorization. No prompts, SQL parameters or exception details in application logs.
+
+Inference | ModelClient receives a masked question and up to three sanitized
+facts. No connection, credentials or SQL interface. The default is a deterministic
+metric mock. Optional local Ollama has a 15-second deadline. Before enabling it,
+validate residency, egress isolation, retention and the actual model's behavior.
+
+One question | Sales asks for November revenue. Validate bearer token and body,
+resolve Sales and charge its quota, mask question, then query as sales_user.
+Use exact dated values for calculations. Other questions use filtered facts and
+the inference adapter or the common empty response.
+Mask the answer, encrypt and save the pair, then return JSON. Clients cannot distinguish missing facts from denied rows via a
+different status. Timing and other side channels are outside this demo.
+
+Logging | Default root logger off, request details and access logging disabled,
+generic API errors. No tracing instrumentation. This sacrifices diagnostics.
+For production add allowlisted counters, pin log configuration and audit database,
+ingress and inference logs separately. Never log bind parameters or request bodies.
+
+Storage | On success store only masked question and final answer encrypted together
+in chat.turns with AES-256-GCM, random nonce, authenticated subject and UUID.
+Plain metadata is UUID, DB login and creation time. RLS limits SELECT and INSERT to
+current_user and DELETE to own expired rows, even for admin. API reads newest ten
+under 24 hours. Encrypted expired rows remain until minute cleanup succeeds.
+Retention excludes backups/WAL. Repeating a question re-fetches current permissions.
+Failures return no partial answer. Key loss prevents decryption. Use versioned KMS
+keys, rotation and backup lifecycle rules in production.
+
+Scale | No sessions or answer cache. Shared per-user PostgreSQL counters cover
+chat and history. A fixed window allows bursts near rollover. Limit login attempts,
+bandwidth and malformed requests at ingress. Three pools of three per app instance
+work only for demo scale. For thousands use identity-aware connection brokering
+with short-lived delegated DB logins, bounded pools, RLS and strict session reset.
+Avoid privileged pooled credentials. Monitor connection budgets and cleanup lag.
+
+Request hardening | Bound POST size before JSON parsing, require Content-Length,
+reject unknown fields and trailing JSON. The 500-character question limit remains.
+Use a separate edge limit on headers and slow clients in a network deployment.
+
+Security references
+PostgreSQL row security https://www.postgresql.org/docs/18/ddl-rowsecurity.html
+JWT best practices https://www.rfc-editor.org/rfc/rfc8725.html
+OWASP https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html
+OWASP https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html
+Ollama chat https://docs.ollama.com/api/chat
+
+Browser | Anonymous GET only for /, /index.html, /app.js and /app.css. No external
+assets. A same-origin content security policy blocks inline scripts. Tokens stay
+in page memory. Sign-out clears the UI and aborts pending requests. It cannot
+revoke an already copied JWT. Server-side authorization remains unchanged.
+
+Dated facts | Fresh demos now contain 20 synthetic source rows. Monthly readings
+use record_date. Explicit Annual titles hold full-year totals. Generic title
+search uses the latest monthly reading per metric. Calculations request specific
+periods through restricted database logins. No historical copy or extra index.
+
+Arithmetic | Use a fixed metric vocabulary and decimal formulas. No model
+generates SQL, selects an identity or performs the arithmetic. When a required
+value is inaccessible or missing, return the same generic response and omit inputs.
+
+Period rules | Default YoY compares the latest available monthly observation
+against the same month one year earlier. A year alone requires an annual record.
+Growth = (new - old) / old x 100. A zero baseline yields an undefined rate.
+Only one typed value per source period is valid. Cross-metric reads match the
+same period. The two reads use separate statements. On mutable production data,
+use a consistent read snapshot and a validated unit and reporting-period catalog.

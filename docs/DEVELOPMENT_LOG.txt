@@ -1,0 +1,151 @@
+STEP 1  |  2026-12-18 10:16 +05:30
+Audit | Existing code aur local tools verify karne the. Five Java classes compile,
+par AuthConfig, HTTP controllers, resources aur tests disk par missing the.
+pom.xml unchanged. Maven parent ke overrides ko dependency:tree se verify kiya.
+Offline test failed (Surefire artifacts absent). Retried mvn test dependency:tree
+with -Dmaven.repo.local=D:\maven-repository online. Build passed with zero tests.
+No Git repository. No Docker, new project or database reset needed. Created README,
+docs/*.txt and .env.example. Extended .gitignore because IDE settings can hold secrets.
+Runtime variables absent. Instead of reading IDE secrets, use disposable PostgreSQL.
+Next implement login. No proof of runtime security yet.
+
+STEP 2  |  2026-12-18 10:18 +05:30
+Authentication | Saved decoder akela login nahi deta. AuthConfig hashes seeded
+passwords at startup. AuthController verifies credentials before signing a 10-minute
+token. SecurityConfig pins algorithm, checks claims and returns bare 401. Updated
+UserIdentity, DatabaseConfig (lazy pool start), ApiErrors, application.properties,
+ApiTest. No session cookie or role from request. Chose local login over external IdP
+for offline demo. Working copy first testCompile could not see Main after sandbox
+access error. Verified Main.class present, retried mvn test with permitted access.
+Two tests passed. Risk: one symmetric key signs and verifies. Next verify DB logins.
+
+STEP 3  |  2026-12-18 10:20 +05:30
+Database identity | Client role par trust nahi karna. DatabaseConfig only permits a
+numeric DB_PORT on loopback. db/01-bootstrap.sql recreates the described fixture
+on a fresh cluster with forced RLS. scripts/test-local.ps1 creates a SCRAM-only
+test cluster, removes owner password before mvn test, stops and removes that
+cluster. ApiTest uses test-only overrides. DatabaseTest checks both PostgreSQL
+identities and privileges, even without JDBC read-only. No shared runtime login.
+Ran scripts/test-local.ps1. PASS 5 executions (2 HTTP tests also inherited).
+Only fixture verified. Token-to-tool HTTP path pending. Next limit retrieval.
+
+STEP 4  |  2026-12-18 10:21 +05:30
+Retrieval | Saare rows Java mein laana unnecessary risk hai. BusinessTool and
+PostgresBusinessTool use bound parameters and PostgreSQL English stems on titles.
+No separate vector index. Department words narrow relevance. HttpFixture extracted
+to avoid duplicate tests. Updated ApiTest and DatabaseTest. scripts/test-local.ps1
+PASS 4 unique tests including ranking, cap and forbidden queries. Title synonyms
+and semantic search missing. Next filter untrusted results.
+
+STEP 5  |  2026-12-18 10:22 +05:30
+Safety | Data mein bhi malicious instructions ho sakte hain. chat/Safety handles
+normalization, masking, size checks and suspicious patterns. ApiErrors maps bad
+questions to 400. SafetyTest covers synthetic rows without modifying source data.
+mvn -o test PASS 4, 2 DB cases skipped without fixture. Regex is explainable but
+can miss obfuscation or flag innocent text. Next isolate model inference.
+
+STEP 6  |  2026-12-18 10:23 +05:30
+Model seam | Demo repeatable rakhne ke liye ModelClient, MockModel, OllamaModel
+and ModelTest added. Default mock extracts first metric. Local adapter uses fixed
+loopback, no redirects or proxy. No external API keys or model downloads.
+mvn -o test -Dtest=ModelTest,ApiTest PASS 4. Local stub verifies request, errors
+and timeout. Ollama executable not on PATH. Actual generation NOT RUN. Next chat.
+
+STEP 7  |  2026-12-18 10:24 +05:30
+Chat pipeline | JWT subject ko @AuthenticationPrincipal se read kiya. ChatController
+and ChatService keep routing server-side. Updated HttpFixture and added ChatTest.
+No evidence means no model call and a common answer. No cache. scripts/test-local.ps1
+PASS 10, zero skipped. Tested fixture end to end. Logs and persisted follow-ups still
+need evidence. Next security tests and Postman.
+
+STEP 8  |  2026-12-18 10:25 +05:30
+Evidence | Sirf logging off bolna kaafi nahi. LeakTest captures stdout and stderr
+for valid, invalid and tampered requests with a positive capture marker and secret
+canaries. Added postman/SecureContext.postman_collection.json with runner-local
+token variables instead of saved tokens. scripts/test-local.ps1 PASS 11, zero
+skipped. ConvertFrom-Json parsed 11 requests. GUI not run. Next encrypted history.
+
+STEP 9  |  2026-12-18 10:27 +05:30
+History | Follow-up ke liye raw rows store nahi karni. Added db/02-history.sql,
+history/{History,TurnCipher,PostgresHistory}, scheduling in Main, ChatController,
+ChatService, HttpFixture, HistoryTest and test-local.ps1 fixture. AES-GCM protects
+one masked Q/A pair with user and turn binding. Selected PostgreSQL over in-memory
+sessions for replica independence. RLS also isolates admin. scripts/test-local.ps1
+PASS 14, zero skipped. Purged a real expired row via the scheduled method directly.
+Only fixture migrated. Key rotation, full dialogue and backup erasure out of scope.
+Next per-user limits.
+
+STEP 10  |  2026-12-18 10:29 +05:30
+Shared limits | Har replica pe alag counter bypass ho sakta hai. Added
+db/03-quota.sql, RequestQuota, QuotaTest and integrated caller() with ChatController
+and ApiErrors. test-local.ps1 applies migration. Updated Postman follow-ups and
+history. Atomic UPDATE is cheaper to explain than another service for three users.
+scripts/test-local.ps1 PASS 15. Postman JSON parses, 15 requests. Quota costs one
+write per accepted request. Login flood remains separate. Next independent review.
+
+STEP 11  |  2026-12-18 10:30 +05:30
+Security review, source pass | Controller validation JSON parse ke baad hota hai.
+Added RequestSizeFilter before parsing and disabled multipart. SecurityConfig
+now checks nbf strictly alongside issuer and lifetime. application.properties
+rejects trailing JSON. ApiTest and SafetyTest exercise input and model boundaries.
+Reviewed controller, routing, SQL, grants, crypto, scheduling, logs and inference.
+mvn -o -Dtest=ApiTest,SafetyTest package PASS 5. Built runnable jar. POST now
+requires Content-Length. Next independent process and full-suite verification.
+
+STEP 12  |  2026-12-18 10:34 +05:30
+Independent verification | JUnit ke bahar packaged JAR ko alag process se check
+kiya. Added scripts/review.ps1 and -Demo/-Review in test-local.ps1. First review
+hit a Windows lock because the Java launcher spawned a child. Stopped only that
+test process, removed its temporary files and selected JAVA_HOME directly. Second
+run hit a live PostgreSQL log lock. Moved log checks after server shutdown.
+From D:\Projects\secure-context\secure-context ran powershell.exe -NoProfile
+-File .\scripts\test-local.ps1 -Review then the same command without -Review.
+PASS external HTTP and app/DB log checks and 16 tests with zero skips. Parsed
+15 Postman items and checked syntax of 18 scripts. Updated README and meeting
+notes. No local Git repository, no commits. Existing 5432 and real inference
+remain untested. Next operator verification and production hardening.
+
+STEP 13  |  2026-12-18 10:42 +05:30
+Browser fix | Root URL pe 401 tha because earlier backend had no page. Added
+static/index.html, app.css and app.js and allowed only the necessary GET routes
+in SecurityConfig. Avoided a separate SPA build and persistent browser storage.
+ApiTest and scripts/review.ps1 check the public page and private API. Full
+test-local.ps1 PASS 17, -Review PASS on packaged build. node --check and simulated
+JS events passed. Browser skill connection failed, visual verification pending.
+Current demo left running to preserve temporary data. Restart with -Demo to use
+the updated JAR. Updated README and docs. Next check in the user's browser.
+
+STEP 14  |  2026-12-18 10:50 +05:30
+Time series | Ek figure se growth calculate nahi hoti. Updated 01-bootstrap.sql
+for fresh demos only, added MetricTool, PostgresMetricTool, MetricTest, DatabaseTest
+and latest-only PostgresBusinessTool retrieval. Used typed parsing over the same
+source instead of copying data. First test-local.ps1 compile failed on a malformed
+SQL text block. Rewrote latest matching logic and reran. PASS 19, zero skipped.
+Historical data is synthetic. Existing database untouched. Next add arithmetic.
+
+STEP 15  |  2026-12-18 10:52 +05:30
+Computation | Model se arithmetic guess karwana risky hai. Added MetricQuestion,
+Calculations and CalculationsTest. Fixed formulas use BigDecimal with two decimal
+rounding. Explicitly handle zero baselines, missing metrics and unsupported requests.
+mvn -o test -Dtest=CalculationsTest,MetricTest PASS 3. No HTTP integration yet.
+Next wire the service and verify separate identities over HTTP.
+
+STEP 16  |  2026-12-18 10:54 +05:30
+Pipeline | ChatService now checks supported calculations after normal validation.
+Updated HttpFixture, SafetyTest, app.js and added CalculationApiTest. Response
+label "calculation" exposes the deterministic path. History still stores only the
+masked question and answer. scripts/test-local.ps1 PASS 24, node --check app.js
+PASS. Partial input se result leak nahi hota. Next test alternate phrasing,
+improve follow-up periods and repeat packaged security review.
+
+STEP 17  |  2026-12-18 10:57 +05:30
+Reporting periods and review | Follow-up mein earlier period carry kiya, raw
+answer nahi. Updated ChatService, MetricQuestion, Calculations, MetricTool,
+PostgresMetricTool and CalculationApiTest to cover the 12 source metrics, fixed
+percentage-of queries, dated follow-ups and single-row reads. Updated review.ps1,
+Postman, README and docs. Verified working copy with test-local.ps1 and -Review,
+then ran the full test-local.ps1 suite from the original D: project. PASS 25,
+zero skips. Packaged security and log checks PASS. Postman JSON parsed and test
+scripts passed syntax checks. Interactive desktop runner not exercised. Demo
+requires a restart. Next production work would validate typed source contracts,
+units, fiscal calendars and snapshot consistency across reads.

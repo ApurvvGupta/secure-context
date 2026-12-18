@@ -1,0 +1,85 @@
+Halfway meeting | Secure context layer
+
+60-second introduction
+
+"I built the layer that decides what a model is allowed to see. Sales, Support
+and admin each sign in with a different application account. Spring verifies
+the token, then maps its subject to a restricted PostgreSQL login. That matters
+because even if my search query forgets a department filter, the database still
+enforces row security. A fixed search ranks titles and returns at most three
+short excerpts. I mask common personal data and drop suspicious instructions.
+The demo model extracts numbers deterministically, so I can prove exactly what
+crossed each boundary. I store only an encrypted question and final answer for
+24 hours. Follow-ups search again using current permissions. I'll show the same
+question under different users and then verify isolation directly in SQL."
+
+Live demonstration | allow five minutes
+
+1. From the project root run the README disposable demo. Use three different
+   temporary passwords. Import the collection in Postman. Set only local password
+   variables in an offline environment. Select it in Collection Runner.
+2. Run all requests in order. The first three logins issue tokens. Keep the
+   token response and environment off screen. No request supplies a trusted role.
+3. Sales November revenue -> 2500000. Repeat that -> same metric via new lookup.
+   Sales operating expenses -> common empty answer. Support tickets -> 42.
+   Support customer growth -> empty. Admin salary budget -> 800000.
+4. Show forged role -> 400, direct injection -> 400 and missing token -> 401.
+5. Compare the three history responses. Only each caller's own questions and
+   answers appear. Admin's business access does not grant chat access.
+6. For the deeper review show DatabaseTest, HistoryTest, SafetyTest and the
+   external review output. Ctrl+C ends the disposable demo. Keep a copy of the
+   written test report in case a meeting machine lacks PostgreSQL.
+
+Interview questions
+
+Why use multiple pools? A pool always authenticates as one role. A leaked session
+setting cannot silently switch tenants. At scale the number of connections grows
+with users and replicas. I would use a broker with delegated short-lived logins.
+
+What if the model follows malicious instructions? It cannot query the DB, change
+roles or request more rows. It can still give bad advice or echo allowed data.
+Masking and pattern detection are partial safeguards. Treat responses as text.
+
+Why is the admin restricted? Business scope and infrastructure privilege are
+different. Even with JDBC read-only switched off, SQL grants reject business writes.
+
+Why no vector database? Twenty short records need a small, explainable search.
+The trade-off is poor synonym recall. I would measure retrieval quality first.
+
+Why AES-GCM? It authenticates ciphertext and associated data. Each turn uses a
+random nonce. Changing the user, ID or ciphertext breaks tag verification. The
+DB owner can see timing and size, and a compromised app could read the key.
+
+How do follow-ups work? A small set of repeat phrases resolves the most recent
+non-repeat question among ten live turns. The old answer never becomes evidence.
+
+Why is the service stateless? Sessions, result caches and conversation state are
+absent from app instances. PostgreSQL holds quota counters and encrypted history.
+Any replica with the same secrets and database mapping can handle the next call.
+
+What is still open? Managed identity, key rotation, edge login throttling, TLS,
+real-model evaluation, residency sign-off, operational monitoring and retention
+for backups. The built-in sign-in and chat page now complements Postman and HTTP tests.
+
+Evidence as of 18 December 2026
+25/25 tests passed with real local PostgreSQL on a temporary port. Packaged
+black-box checks passed separately, including malicious stored text and logs.
+The same implementer performed the review. No third-party audit. Existing DB,
+interactive prompts, Postman desktop and real LLM were not exercised. No claim
+of production security or independent residency certification.
+
+Browser option | Start a fresh -Demo process and open http://127.0.0.1:8080/.
+Use sales with its temporary password, ask about revenue, sign out, switch to
+support and ask the same question. Sign out again before sharing the screen.
+
+The updated demonstration includes synthetic earlier periods. Explain why a
+single November figure cannot establish growth or stand in for an annual total.
+
+Ask "What was November 2026 revenue growth year over year?" as Sales. The
+difference is INR 500000. Divide it by the 2025 figure of INR 2000000 to get 25%.
+Ask "Calculate operating profit and margin" first as Sales and then admin.
+Only admin can access the two matching inputs. Explain the calculation label.
+
+If asked why November growth is 25% and annual growth is 20%, explain the two
+different comparisons. November 2025 to November 2026 uses INR 2m and 2.5m.
+Calendar 2024 to 2025 uses INR 20m and 24m. No full-year 2026 figure is assumed.
