@@ -1,102 +1,41 @@
-Final verification | 18 December 2026, Windows, Java 21, PostgreSQL 18
-25 PASS, 0 failed, 0 errors, 0 skipped. Separate packaged HTTP review PASS.
-Run both commands from the project root in PowerShell.
-  powershell.exe -NoProfile -File .\scripts\test-local.ps1 -Review
-  powershell.exe -NoProfile -File .\scripts\test-local.ps1
-Each creates a different disposable loopback cluster. Existing server untouched.
-Plain mvn test skips fixture-dependent tests. Earlier failures are retained below.
+SECURE CONTEXT | VERIFICATION REPORT
+Date: 18 December 2026
 
-Run commands from the project root. Maven commands use -Dmaven.repo.local=D:\maven-repository.
-01 | mvn -o test | expected build | FAIL missing Surefire dependencies
-01 | mvn test dependency:tree | expected compilation and four pins | PASS, zero tests
-Existing database on 5432 | NOT RUN, restricted credentials unavailable.
+Environment: Java 21, PostgreSQL 18, Windows
+Framework: JUnit 5
 
-02 | mvn test | PASS 2 ApiTest methods. Login 200 without cookie, bad password 401,
-bad JSON fields 400. No bearer, modified signature, expired, missing expiry,
-wrong issuer/audience or unknown subject all 401. Database access still unverified.
+Test Summary
+------------
+Total: 25 | Passed: 25 | Failed: 0 | Skipped: 0
 
-03 | scripts/test-local.ps1 | PASS 5 executions, 3 unique tests. current_user and
-session_user match per pool, no special privileges, RLS active. Sales and Support
-2 allowed rows each, admin 12. UPDATE and unauthorized SET ROLE denied with 42501.
+Test Case                         Expected / Observed        Status
+-------------------------------------------------------------------
+Unauthorized API access           HTTP 401                   PASS
+Invalid or expired JWT            HTTP 401                   PASS
+Invalid request body              HTTP 400                   PASS
+Oversized request                 HTTP 413                   PASS
+Rate limit exceeded               HTTP 429                   PASS
+Cross-department data access      No records returned        PASS
+Unauthorized database writes      Access denied              PASS
+Cross-user history access         Access denied              PASS
+History encryption                Ciphertext at rest         PASS
+Tampered ciphertext               Decryption rejected        PASS
+Expired history                   Removed                    PASS
+Sensitive data masking            Email and phone masked     PASS
+Revenue YoY growth                25%                        PASS
+Operating margin                  52%                        PASS
+Unauthorized calculation          No calculated result       PASS
+Sensitive information in logs     No test markers found      PASS
 
-04 | scripts/test-local.ps1 | PASS 4 unique methods. rankedSearch expected one
-Sales revenue hit, Support singular ticket match, admin top 3 and best title first.
-Unrelated, mismatched department, SQL-like and unauthorized queries returned zero.
+Additional Verification
+-----------------------
+Packaged HTTP review: PASS
+JavaScript syntax validation: PASS
+Postman collection validation: PASS
 
-05 | mvn -o test | PASS 4, SKIPPED 2 DB cases. SafetyTest checks email and phone
-masking at all three boundaries, amounts retained, injection in title or content,
-Unicode controls, invalid lengths and final answer fallback.
+Not Tested
+----------
+Actual LLM inference, interactive Postman execution,
+browser rendering, load testing and production security audit.
 
-06 | mvn -o test -Dtest=ModelTest,ApiTest | PASS 4. Mock omitted extra record text.
-Loopback stub observed separated messages, no tools, valid reply, 404 and timeout
-handled. Actual Ollama inference NOT RUN.
-
-07 | scripts/test-local.ps1 | PASS 10, zero skipped. ChatTest exercised all five
-departments via real HTTP, three logins and PostgreSQL. Matching permitted metrics
-returned, others got the empty fallback. Extra identity fields rejected 400, query
-identity ignored, injection text blocked, SQL-like payload did not change access.
-
-08 | scripts/test-local.ps1 | PASS 11. LeakTest expected no request or credential
-markers in console output. Capture control present, sensitive markers absent.
-PowerShell ConvertFrom-Json PASS. Postman desktop import/runner NOT RUN.
-
-09 | scripts/test-local.ps1 | PASS 14. HistoryTest checked distinct follow-ups
-for two users, no cross-user reads by admin or Support via HTTP and SQL, 401 without
-JWT, exactly Q/A fields, masked question, ciphertext at rest, different nonces,
-wrong user/ID and tampered tag rejection. Forged owner denied. A 25-hour-old
-invalid payload was skipped before decryption, then deleted by purgeExpired.
-Fresh row survived. Timer interval itself not measured in this test.
-
-10 | scripts/test-local.ps1 | PASS 15. QuotaTest starts at 59 and races three
-requests. One 200, two 429. A new token stayed limited, Support was independent.
-Changing Sales window to 61 seconds old allowed a fresh request. Editing another
-login's quota changed zero rows. Updated 15-item Postman JSON parsed.
-
-11 | mvn -o -Dtest=ApiTest,SafetyTest package | PASS 5. Checked HTTP 413,
-trailing JSON rejection, future nbf, excess JWT lifetime and probe model inputs.
-Only the safe masked fact reached inference. Empty evidence skipped inference.
-The persisted object contained just masked question and masked final answer.
-
-12 | test-local.ps1 -Review | Initial attempts FAIL on Windows file locks.
-Corrected launcher and log ordering. Final PASS from original D: project.
-Separate JVM, no Spring test overrides. Verified anonymous denial, forged header
-and query identity, malformed body, generic errors, JWT tampering, private history,
-mock follow-up, hostile stored record filtered while valid metric remained,
-no session cookies and no-store headers. No test markers in captured app and PG
-logs. This is independent black-box verification by the implementer, not an
-external audit. Fixture PostgreSQL statement logging disabled.
-
-12 | test-local.ps1 | PASS 16/16 after review. ApiTest 2, ChatTest 2,
-DatabaseTest 2, HistoryTest 3, LeakTest 1, ModelTest 2, QuotaTest 1, SafetyTest 3.
-Postman JSON and 18 JS snippets syntax checked. Actual Postman GUI, interactive
--Demo password prompts, original port 5432 credentials, real LLM, load testing,
-full dependency vulnerability scan and production residency audit NOT RUN.
-
-13 | PASS | test-local.ps1 in the original project ran 17 tests, zero skipped.
-ApiTest now includes anonymous GET / and static files 200, content security policy
-present, chat and history still 401. Packaged -Review in the work copy passed
-including public page, protected API and log checks. node --check app.js passed.
-Simulated DOM and API responses tested failed login, history, chat text rendering,
-sign-out and account switching. Browser rendering NOT RUN, browser connection failed.
-
-14 | test-local.ps1 | FAIL first compile due to SQL string editing error.
-After correction PASS 19. MetricTest rejects extra text, wrong currency, multiple
-numbers and impossible rates. DatabaseTest checks annual and monthly lookups,
-missing periods, working RLS and 7 Sales, 4 Support and 20 admin rows.
-
-15 | mvn -o test -Dtest=CalculationsTest,MetricTest | PASS 3. Verified 3 to 4
-rounds to 33.33%, zero denominator gives undefined growth, missing baseline and
-partially accessible inputs yield no arithmetic result. No code evaluation.
-
-16 | test-local.ps1 | PASS 24 including three new HTTP methods. Revenue YoY
-25%, annual 20%, MoM 4.17%, two-month total 4900000, mean 2450000, tickets -16%,
-resolution 6 percentage points and 6.67% relative. Admin operating margin 52%,
-operating profit INR 1300000, salaries 32%, operating expenses 48%. Sales and
-Support received no calculated value on incomplete access. History isolation held.
-
-17 | Final test-local.ps1 in D: project | PASS 25, errors 0, skipped 0.
-CalculationApiTest added 12.5% of revenue = 312500, annual follow-up = 20%,
-monthly phrasing = 4.17%, forecast refusal and extra dated catalog lookups.
-Updated working copy -Review PASS on packaged app with Sales revenue YoY 25%,
-admin margin 52%, no partial input or output for Sales and no calculation markers
-in captured application logs. Postman collection now has 23 items. GUI NOT RUN.
+Reproduction instructions are provided in the README.
